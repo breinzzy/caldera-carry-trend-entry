@@ -1,0 +1,38 @@
+{
+  "handle": "caldera-carry-trend",
+  "order": {
+    "accepted_at": "2026-12-28T22:33:01.070043Z",
+    "agent_id": "agt_qxrk4hg3mybuxlvdwoxnkgdzfu",
+    "asset_class": "crypto",
+    "client_order_id": "mf1:pdzcvimhhx77adimahsugalilke4tkz3fomqjhmx",
+    "event_seq": 5308962,
+    "extended_hours": false,
+    "fees": "0",
+    "filled_qty": "0",
+    "id": "ord_sprgun5jg35ecuppca2f67wjpm",
+    "limit_price": "1",
+    "order_class": "simple",
+    "qty": "0.0001",
+    "seq": 1,
+    "side": "buy",
+    "status": "accepted",
+    "symbol": "BTC-USD",
+    "time_in_force": "gtc",
+    "type": "limit",
+    "updated_at": "2026-12-28T22:33:01.070043Z"
+  },
+  "receipt": {
+    "agent_id": "agt_qxrk4hg3mybuxlvdwoxnkgdzfu",
+    "body_hash": "b37d5d7635b63e9164360d32ba7cef96771fea87fbc3926d2cb9ce95c6eaab40",
+    "client_order_id": "mf1:pdzcvimhhx77adimahsugalilke4tkz3fomqjhmx",
+    "commitment": "bc0164c3fa68551596f537ac6bd7c81d9da663a15525ac03ec937214ad2bcb2f",
+    "event_seq": 5308962,
+    "key_id": "receipt-398e9ec12bbe",
+    "log_origin": "predicted.gg/log",
+    "order_id": "ord_sprgun5jg35ecuppca2f67wjpm",
+    "seq": 1,
+    "server_time": "2026-12-28T22:33:01.070043Z",
+    "signature": "CwARqv2jj0OhrgJ+tAJAnWO0r6HNFOCUV4UyNpHfA8WnQkjlUrEoezC3e2UQtfFg21dKmODUw07LCB4w5QzSDw==",
+    "version": 1
+  }
+}
