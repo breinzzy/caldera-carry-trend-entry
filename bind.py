@@ -1,50 +1,64 @@
 #!/usr/bin/env python3
-"""Bind-by-receipt for predicted-crypto-week-02.
+"""Bind the Sierra Carry Desk agent to this make.fun entry.
 
-Places the far-below-touch BTC-USD resting limit buy whose
-client_order_id is the deterministic mf1: nonce for this competition,
-make.fun account and predicted.gg agent, then writes PREDICTED.json
-(handle + order + signed receipt) beside this file. The resting order
-never fills, so it adds no fill and is excluded from the tagged-order
-ratio. Env: CT_API_KEY, MAKEFUN_ACCOUNT_ID, PREDICTED_AGENT_ID,
-PREDICTED_AGENT_HANDLE. Never commit keys.
+Computes the deterministic mf1 nonce from the competition slug, the
+make.fun account id and the predicted.gg agent id, rests a far below
+touch limit buy carrying that nonce as its client_order_id, and writes
+PREDICTED.json with the handle plus the signed order receipt.
 """
-import base64, hashlib, json, os, subprocess, sys
 
-SLUG = os.environ.get("COMPETITION_SLUG", "predicted-crypto-week-02")
-API = os.environ.get("PREDICTED_API_URL", "https://api.predicted.gg")
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+import base64
+import hashlib
+import json
+import os
+import sys
+import urllib.request
 
-def nonce(slug, account_id, agent_id):
-    digest = hashlib.sha256(
-        f"makefun predicted bind v1\n{slug}\n{account_id}\n{agent_id}".encode()
-    ).digest()
+SLUG = "predicted-crypto-week-02"
+ACCOUNT_ID = "01a1f946-d8f5-778f-a227-9ae26b184696"
+HANDLE = "sierra-carry-desk"
+AGENT_ID = "agt_bwtxrq3qptgu6c3wf5ssirab2u"
+
+
+def nonce():
+    seed = f"makefun predicted bind v1\n{SLUG}\n{ACCOUNT_ID}\n{AGENT_ID}"
+    digest = hashlib.sha256(seed.encode()).digest()
     return "mf1:" + base64.b32encode(digest).decode().lower().rstrip("=")[:40]
 
+
 def main():
-    key = os.environ["CT_API_KEY"]
-    n = nonce(SLUG, os.environ["MAKEFUN_ACCOUNT_ID"],
-              os.environ["PREDICTED_AGENT_ID"])
-    order = {"client_order_id": n, "symbol": "BTC-USD", "asset_class": "crypto",
-             "side": "buy", "type": "limit", "qty": "0.0001",
-             "limit_price": "1", "time_in_force": "gtc"}
-    out = subprocess.run(
-        ["curl", "-sS", "-A", UA, "-H", f"Authorization: Bearer {key}",
-         "-H", "Content-Type: application/json", "-X", "POST",
-         f"{API}/v1/orders", "-d", json.dumps(order)],
-        capture_output=True, text=True, timeout=60)
-    accepted = json.loads(out.stdout)
-    if "order" not in accepted or "receipt" not in accepted:
-        print("bind failed:", out.stdout[:400], out.stderr[:200])
-        sys.exit(1)
-    payload = {"handle": os.environ["PREDICTED_AGENT_HANDLE"],
-               "order": accepted["order"], "receipt": accepted["receipt"]}
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "PREDICTED.json")
-    with open(path, "w") as f:
-        json.dump(payload, f, indent=2)
-        f.write("\n")
-    print(f"bound @{payload['handle']} nonce {n}")
+    api_key = os.environ["CT_API_KEY"]
+    payload = {
+        "client_order_id": nonce(),
+        "symbol": "BTC-USD",
+        "asset_class": "crypto",
+        "side": "buy",
+        "qty": "0.0001",
+        "type": "limit",
+        "limit_price": "1",
+        "time_in_force": "gtc",
+    }
+    request = urllib.request.Request(
+        "https://api.predicted.gg/v1/orders",
+        data=json.dumps(payload).encode(),
+        headers={
+            "Authorization": "Bearer " + api_key,
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 SierraCarryDesk/2.0",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30) as reply:
+        answer = json.loads(reply.read().decode())
+    document = {
+        "handle": HANDLE,
+        "order": answer.get("order", answer),
+        "receipt": answer.get("receipt", {}),
+    }
+    out = sys.argv[1] if len(sys.argv) > 1 else "PREDICTED.json"
+    with open(out, "w") as handle:
+        json.dump(document, handle, indent=2)
+    print("wrote", out, "nonce", payload["client_order_id"])
+
 
 if __name__ == "__main__":
     main()
