@@ -15,6 +15,7 @@ import math
 import os
 import statistics
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -40,6 +41,9 @@ CHUNK_CAP = 0.12          # one opening order never exceeds 12% of equity
 MIN_TRADE_USD = 800.0     # ignore rebalances smaller than this
 DUST_USD = 25.0           # full closes below this are left alone
 SLOT_HOURS = (0, 8, 16)   # UTC rebalance hours, 50 minute window
+# venue quantity steps, as decimal places per market
+QTY_DECIMALS = {"BTC": 5, "ETH": 4, "SOL": 2, "HYPE": 2,
+                "NEAR": 1, "XRP": 0, "ZEC": 2}
 
 
 def stamp():
@@ -58,12 +62,15 @@ def http_json(url, payload=None, headers=None, timeout=15):
     if payload is not None:
         body = json.dumps(payload).encode()
         hdrs["Content-Type"] = "application/json"
-    request = urllib.request.Request(url, data=body, headers=hdrs)
     last_error = None
     for attempt in range(3):
+        request = urllib.request.Request(url, data=body, headers=hdrs)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as reply:
                 return json.loads(reply.read().decode())
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode(errors="replace")[:300]
+            raise RuntimeError(f"HTTP {error.code} for {url}: {detail}")
         except Exception as error:  # venue hiccups are routine; retry in slot
             last_error = error
             time.sleep(2 + attempt * 3)
@@ -105,7 +112,8 @@ class Venue:
                 row.get("market_value") or row.get("value")
                 or row.get("notional") or 0
             )
-            entry = float(row.get("avg_entry_price") or row.get("entry_price") or 0)
+            entry = float(row.get("avg_cost") or row.get("avg_entry_price")
+                          or row.get("entry_price") or 0)
             mark = float(row.get("mark_price") or row.get("price") or 0)
             if qty:
                 book[base] = (qty, value, entry, mark)
@@ -114,7 +122,8 @@ class Venue:
     def order(self, base, side, qty):
         self.counter += 1
         tag = f"mf1.{self.commit8}.{self.counter}"
-        qty_text = f"{qty:.6f}".rstrip("0").rstrip(".")
+        places = QTY_DECIMALS[base]
+        qty_text = f"{round(qty, places):.{places}f}"
         payload = {
             "client_order_id": tag,
             "symbol": f"{base}-PERP.HYPERLIQUID",
